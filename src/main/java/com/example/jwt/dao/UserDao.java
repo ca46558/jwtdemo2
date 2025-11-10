@@ -1,7 +1,6 @@
 package com.example.jwt.dao;
 
 import com.example.jwt.entity.User;
-import org.springframework.boot.autoconfigure.service.connection.ConnectionDetails;
 import org.springframework.stereotype.Repository;
 
 import java.sql.*;

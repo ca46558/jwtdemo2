@@ -29,9 +29,22 @@ public class SecurityConfig {
 
                 // 授權規則
                 .authorizeHttpRequests(auth -> auth
-                        // 允許註冊 & 登入 API 不驗證
+                        // 允許靜態資源（像 html, js, css）
+                        .requestMatchers(
+                                "/",
+                                "/index.html",
+                                "/jwt.html",
+                                "/css/**",
+                                "/js/**",
+                                "/img/**",
+                                "/images/**",
+                                "/static/**"
+                        ).permitAll()
+
+                        // 允許註冊與登入 API
                         .requestMatchers("/api/user/register", "/api/user/login").permitAll()
-                        // 其他請求要驗證
+
+                        // 其他全部要驗證
                         .anyRequest().authenticated()
                 )
 
