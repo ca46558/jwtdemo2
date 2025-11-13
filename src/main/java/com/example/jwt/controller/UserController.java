@@ -1,49 +1,39 @@
 package com.example.jwt.controller;
 
+import com.example.jwt.dto.*;
 import com.example.jwt.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/user")
 public class UserController {
 
-    @Autowired
-    private UserService userService;
+    private final UserService userService;
+    public UserController(UserService userService) { this.userService = userService; }
 
-    // 註冊
     @PostMapping("/register")
-    public Map<String, Object> register(@RequestBody Map<String, Object> body) {
-        String username = (String) body.get("username");
-        String password = (String) body.get("password");
-        return userService.register(username, password);
+    public ResponseEntity<ApiResponse<UserTokenResponse>> register(@RequestBody UserRegisterRequest req) {
+        return ResponseEntity.ok(userService.register(req));
     }
 
-    // 登入
     @PostMapping("/login")
-    public Map<String, Object> login(@RequestBody Map<String, Object> body) {
-        String username = (String) body.get("username");
-        String password = (String) body.get("password");
-        return userService.login(username, password);
+    public ResponseEntity<ApiResponse<UserTokenResponse>> login(@RequestBody UserLoginRequest req) {
+        return ResponseEntity.ok(userService.login(req));
     }
 
-    // 查詢使用者資訊
     @GetMapping("/info")
-    public Map<String, Object> getUserInfo(HttpServletRequest request) {
+    public ApiResponse<UserInfoResponse> getUserInfo(HttpServletRequest request) {
         String username = (String) request.getAttribute("username");
         return userService.getUserInfo(username);
     }
 
-    // 登出
     @PostMapping("/logout")
-    public Map<String, Object> logout(HttpServletRequest request) {
+    public ApiResponse<LogoutResponse> logout(HttpServletRequest request) {
         String username = (String) request.getAttribute("username");
-        String token = request.getHeader("Authorization") != null
-                ? request.getHeader("Authorization").substring(7)
-                : null;
+        String authHeader = request.getHeader("Authorization");
+        String token = (authHeader != null && authHeader.startsWith("Bearer ")) ? authHeader.substring(7) : null;
         return userService.logout(username, token);
     }
 }

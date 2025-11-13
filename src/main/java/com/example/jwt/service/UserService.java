@@ -2,16 +2,14 @@ package com.example.jwt.service;
 
 import com.example.jwt.dao.JwtBlacklistDao;
 import com.example.jwt.dao.UserDao;
+import com.example.jwt.dto.*;
 import com.example.jwt.entity.User;
 import com.example.jwt.util.JwtUtil;
 import com.example.jwt.util.PasswordUtil;
 import org.springframework.stereotype.Service;
-
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
 
 @Service
 public class UserService {
@@ -26,80 +24,44 @@ public class UserService {
         this.jwtBlacklistDao = jwtBlacklistDao;
     }
 
-    // 註冊邏輯
-    public Map<String, Object> register(String username, String password) {
-        Map<String, Object> res = new HashMap<>();
+    public ApiResponse<UserTokenResponse> register(UserRegisterRequest req) {
+        if (userDao.findByUsername(req.getUsername()) != null)
+            return ApiResponse.error("BAD_REQUEST", "帳號已存在");
 
-        if (userDao.findByUsername(username) != null) {
-            res.put("message", "帳號已存在");
-            return res;
-        }
-
-        String hashed = PasswordUtil.hash(password);
-        String token = jwtUtil.generateToken(username);
-
-        User user = new User();
-        user.setUsername(username);
-        user.setPassword(hashed);
-        user.setToken(token);
+        String hashed = PasswordUtil.hash(req.getPassword());
+        String token = jwtUtil.generateToken(req.getUsername());
+        User user = new User(req.getUsername(), hashed, token);
 
         boolean success = userDao.register(user);
-        res.put("message", success ? "註冊成功" : "註冊失敗");
-        res.put("token", token);
-        return res;
+        if (!success) return ApiResponse.error("INTERNAL_ERROR", "註冊失敗");
+        return ApiResponse.success(new UserTokenResponse(req.getUsername(), token), "註冊成功");
     }
 
-    // 登入邏輯
-    public Map<String, Object> login(String username, String password) {
-        Map<String, Object> res = new HashMap<>();
+    public ApiResponse<UserTokenResponse> login(UserLoginRequest req) {
+        User user = userDao.findByUsername(req.getUsername());
+        if (user == null) return ApiResponse.error("BAD_REQUEST", "帳號不存在");
 
-        User user = userDao.findByUsername(username);
-        if (user == null) {
-            res.put("message", "帳號不存在");
-            return res;
-        }
+        String hashed = PasswordUtil.hash(req.getPassword());
+        if (!hashed.equals(user.getPassword())) return ApiResponse.error("UNAUTHORIZED", "密碼錯誤");
 
-        String hashed = PasswordUtil.hash(password);
-        if (!hashed.equals(user.getPassword())) {
-            res.put("message", "密碼錯誤");
-            return res;
-        }
-
-        String token = jwtUtil.generateToken(username);
-        userDao.updateToken(username, token);
-
-        res.put("message", "登入成功");
-        res.put("token", token);
-        return res;
+        String token = jwtUtil.generateToken(req.getUsername());
+        userDao.updateToken(req.getUsername(), token);
+        return ApiResponse.success(new UserTokenResponse(req.getUsername(), token), "登入成功");
     }
 
-    // 查詢使用者資訊
-    public Map<String, Object> getUserInfo(String username) {
-        Map<String, Object> res = new HashMap<>();
-        if (username == null) {
-            res.put("message", "未登入或 Token 無效");
-            return res;
-        }
-        res.put("username", username);
-        return res;
+    public ApiResponse<UserInfoResponse> getUserInfo(String username) {
+        if (username == null) return ApiResponse.error("UNAUTHORIZED", "未登入");
+        return ApiResponse.success(new UserInfoResponse(username), "查詢成功");
     }
 
-    // 登出邏輯
-    public Map<String, Object> logout(String username, String token) {
-        Map<String, Object> res = new HashMap<>();
-
-        if (token == null || token.isEmpty()) {
-            res.put("message", "無效的 Token");
-            return res;
-        }
+    public ApiResponse<LogoutResponse> logout(String username, String token) {
+        if (token == null || token.isEmpty()) return ApiResponse.error("BAD_REQUEST", "無效的 Token");
 
         Date exp = jwtUtil.extractExpiration(token);
         LocalDateTime expiredAt = exp.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime();
-
         jwtBlacklistDao.addToBlacklist(token, username, expiredAt);
         userDao.clearToken(username);
 
-        res.put("message", "登出成功");
-        return res;
+        return ApiResponse.success(new LogoutResponse(username, "登出成功"), "登出成功");
     }
 }

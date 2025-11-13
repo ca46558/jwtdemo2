@@ -48,8 +48,9 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
 
-                // 把自訂的 JWT Filter 插進去
+                // 自訂的 JWT Filter 插進去
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+                // 自訂的 JwtFilter 插在 Spring Security 的「使用者密碼登入 Filter」之前執行
 
         return http.build();
     }
